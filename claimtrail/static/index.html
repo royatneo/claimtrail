@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>claimtrail</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #fff; --ink: #1c1b19; --muted: #6b6861; --line: #e4e1da;
+    --accent: #2f5d50; --accent-ink: #fff; --warn: #9a5b00; --warn-bg: #fff4e0;
+    --bad: #a1302b; --bad-bg: #fdecea; --ok: #2f6b3a; --ok-bg: #e9f5ec; --info-bg: #eef2f7;
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", Inter, sans-serif; font-size: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#151514; --card:#1e1e1c; --ink:#ecebe7; --muted:#a19e96; --line:#33322f; --accent:#7fb8a6; --accent-ink:#0f1d18;
+            --warn:#f0b357; --warn-bg:#3a2d17; --bad:#f08a84; --bad-bg:#3b1d1b; --ok:#8fd19e; --ok-bg:#1b3221; --info-bg:#1f2630; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  a { color: var(--accent); }
+  td.nowrap { white-space: nowrap; }
+  body { margin: 0; background: var(--bg); color: var(--ink); }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 80px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  .muted { color: var(--muted); }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; background: var(--card); }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+  .pill.bad { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
+  .banner { margin: 16px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .stat small { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .drop { border: 1.5px dashed var(--line); border-radius: 8px; padding: 22px; text-align: center; cursor: pointer; color: var(--muted); }
+  .drop.hover { border-color: var(--accent); color: var(--ink); }
+  form.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-top: 12px; }
+  label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+  input, select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; }
+  .full { grid-column: 1 / -1; }
+  button { font: inherit; border-radius: 6px; padding: 7px 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  button.link { border: 0; background: none; color: var(--accent); padding: 2px 4px; }
+  button:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 500; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  th.num { text-align: right; }
+  .status { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--info-bg); white-space: nowrap; }
+  .status.paid { background: var(--ok-bg); color: var(--ok); }
+  .status.short, .status.rejected { background: var(--bad-bg); color: var(--bad); }
+  .flag { color: var(--warn); font-size: 12px; margin-top: 4px; }
+  .msg { margin-top: 10px; font-size: 13px; }
+  .msg.error { color: var(--bad); }
+  .verdict { padding: 10px 12px; border-radius: 8px; margin-top: 10px; }
+  .verdict.match { background: var(--ok-bg); color: var(--ok); }
+  .verdict.short, .verdict.over { background: var(--bad-bg); color: var(--bad); }
+  dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); max-width: 640px; width: 92vw; }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  ul.tight { margin: 6px 0; padding-left: 18px; }
+  @media (max-width: 800px) { .grid, .stats { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>claimtrail</h1><span class="muted">Receipts in, claims out, payouts checked.</span></div>
+    <div class="pills" id="pills"></div>
+  </header>
+  <div id="setup"></div>
+
+  <section class="stats" id="stats"></section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Add a receipt</h2>
+      <div class="drop" id="drop-receipt" tabindex="0">Drop a receipt, invoice or bank-statement screenshot here, paste it, or click to choose.<br><small>Two files for one payment are fine (receipt + bank line).</small></div>
+      <input type="file" id="file-receipt" accept="image/*,.pdf" multiple hidden>
+      <div class="msg" id="receipt-msg"></div>
+      <form class="fields" id="draft" hidden>
+        <label>Vendor<input name="vendor" required></label>
+        <label>Tool<input name="tool" placeholder="claude, chatgpt, cursor…"></label>
+        <label>Paid on<input name="date" type="date" required></label>
+        <label>Plan<select name="plan"><option>monthly</option><option>quarterly</option><option>annual</option><option>one-off</option></select></label>
+        <label>Amount USD<input name="amount_usd" type="number" step="0.01"></label>
+        <label><span id="local-label">Amount charged</span><input name="amount_local" type="number" step="0.01"></label>
+        <label>Invoice / receipt no.<input name="invoice"></label>
+        <label>Approval reference<input name="approval_ref" placeholder="only for tools that need approval"></label>
+        <label class="full">Note<input name="note"></label>
+        <div class="full" style="display:flex;gap:8px;align-items:center">
+          <button class="primary" type="submit">Save to ledger</button>
+          <button type="button" id="draft-cancel">Discard</button>
+          <span class="muted" id="draft-meta"></span>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Check a salary credit</h2>
+      <div class="drop" id="drop-credit" tabindex="0">Drop a payslip or bank-credit screenshot, or type the amount below.<br><small>Payslips are read once and not kept.</small></div>
+      <input type="file" id="file-credit" accept="image/*,.pdf" hidden>
+      <form class="fields" id="credit">
+        <label>Credit date<input name="date" type="date" required></label>
+        <label><span id="credit-label">Reimbursement amount</span><input name="amount_local" type="number" step="0.01" required></label>
+        <label class="full">Source<input name="ref" placeholder="e.g. payslip Dec 2026"></label>
+        <div class="full"><button class="primary" type="submit">Check</button></div>
+      </form>
+      <div id="credit-result"></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Claims</h2>
+    <table>
+      <thead><tr><th>Tool</th><th>Paid on</th><th class="num">USD</th><th class="num" id="th-local">Local</th><th>Status</th><th>Dates</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="muted" id="empty" hidden>No claims yet. Add your first receipt above.</p>
+  </section>
+</main>
+
+<dialog id="job">
+  <h2 id="job-title">Filling the claim form</h2>
+  <div id="job-body" class="msg"></div>
+  <div style="margin-top:14px;text-align:right"><button id="job-close">Close</button></div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = v => v == null || v === '' ? '' : Number(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+let state = null, uploads = [];
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+const post = (path, body) => api(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+
+async function refresh() {
+  state = await api('/api/state');
+  const s = state.setup, cur = s.local_currency;
+  $('#local-label').textContent = `Amount charged (${cur})`;
+  $('#credit-label').textContent = `Reimbursement amount (${cur})`;
+  $('#th-local').textContent = cur;
+  const agentNames = Object.entries(s.agents).filter(([, v]) => v).map(([k]) => k);
+  $('#pills').innerHTML = [
+    `<span class="pill ${agentNames.length ? 'ok' : 'bad'}">${agentNames.length ? 'agents: ' + esc(s.agent_setting === 'auto' ? agentNames.join(', ') : s.agent_setting) : 'no agent CLI found'}</span>`,
+    `<span class="pill ${s.form_url_set ? 'ok' : 'bad'}">claim form ${s.form_url_set ? 'set' : 'not set'}</span>`,
+    `<span class="pill ${s.claimant_set ? 'ok' : 'bad'}">your details ${s.claimant_set ? 'set' : 'not set'}</span>`,
+  ].join('');
+  const missing = [];
+  if (!agentNames.length) missing.push('install Claude Code or Codex and sign in');
+  if (!s.form_url_set) missing.push('add your claim form link');
+  if (!s.claimant_set) missing.push('add your employee details');
+  $('#setup').innerHTML = missing.length ? `<div class="banner">To finish setup, ${esc(missing.join(', '))} in <code>${esc(s.config_path)}</code>, then reload.</div>` : '';
+  const st = state.status;
+  $('#stats').innerHTML = `
+    <div class="stat"><small>Spent this month (USD)</small><b>${money(st.month_total_usd)}</b><small>${esc(st.month_band)}</small></div>
+    <div class="stat"><small>To claim</small><b>${st.to_claim}</b></div>
+    <div class="stat"><small>Waiting for payout</small><b>${st.waiting}</b></div>
+    <div class="stat"><small>Overdue</small><b style="color:${st.overdue ? 'var(--bad)' : 'inherit'}">${st.overdue}</b></div>`;
+  $('#empty').hidden = state.entries.length > 0;
+  $('#rows').innerHTML = state.entries.map(row).join('');
+}
+
+function row(e) {
+  const dates = e.status === 'logged' ? `claim by ${e.claim_by}`
+    : e.status === 'claimed' ? `claimed ${e.claimed_on}<br><span class="muted">expect by ${e.expected_by}</span>`
+    : e.paid_seen_on ? `seen ${e.paid_seen_on}${e.paid_ref ? `<br><span class="muted">${esc(e.paid_ref)}</span>` : ''}` : '';
+  const files = (e.files || []).map((f, i) => `<a href="/file?path=${encodeURIComponent(f)}" target="_blank">${f.includes('confirmation') ? 'confirmation' : 'file ' + (i + 1)}</a>`).join(' · ');
+  const actions = [];
+  if (e.status === 'logged') actions.push(`<button class="primary" onclick="fill('${e.id}')">Fill claim form</button>`, `<button class="link" onclick="markClaimed('${e.id}')">I claimed it myself</button>`);
+  if (e.status === 'claimed') actions.push(`<button class="link" onclick="settle('${e.id}','paid')">Paid</button>`, `<button class="link" onclick="settle('${e.id}','short')">Short</button>`, `<button class="link" onclick="settle('${e.id}','rejected')">Rejected</button>`);
+  actions.push(`<button class="link" onclick="del('${e.id}')">Delete</button>`);
+  return `<tr>
+    <td><b>${esc(e.vendor)}</b><div class="muted">${esc(e.tool)} · ${esc(e.plan)}${e.invoice ? ' · ' + esc(e.invoice) : ''}</div><div>${files}</div>${(e.flags || []).map(f => `<div class="flag">${esc(f)}</div>`).join('')}</td>
+    <td class="nowrap">${e.paid_on}</td><td class="num">${money(e.amount_usd)}</td><td class="num">${money(e.amount_local)}</td>
+    <td><span class="status ${e.status}">${e.status}</span></td><td>${dates}</td><td>${actions.join(' ')}</td></tr>`;
+}
+
+function wireDrop(zone, input, handler) {
+  zone.onclick = () => input.click();
+  zone.onkeydown = ev => { if (ev.key === 'Enter') input.click(); };
+  input.onchange = () => input.files.length && handler([...input.files]);
+  zone.ondragover = ev => { ev.preventDefault(); zone.classList.add('hover'); };
+  zone.ondragleave = () => zone.classList.remove('hover');
+  zone.ondrop = ev => { ev.preventDefault(); zone.classList.remove('hover'); ev.dataTransfer.files.length && handler([...ev.dataTransfer.files]); };
+}
+
+async function sendFiles(path, files) {
+  const fd = new FormData();
+  files.forEach(f => fd.append('file', f, f.name || 'pasted.png'));
+  return api(path, {method: 'POST', body: fd});
+}
+
+async function readReceipt(files) {
+  const msg = $('#receipt-msg'); msg.className = 'msg'; msg.textContent = 'Reading with your agent… (10 to 60 seconds)';
+  try {
+    const r = await sendFiles('/api/read-receipt', files);
+    uploads = r.uploads;
+    const d = r.draft, f = $('#draft');
+    for (const k of ['vendor', 'tool', 'date', 'plan', 'amount_usd', 'amount_local', 'invoice']) f.elements[k].value = d[k] ?? '';
+    f.elements.note.value = d.notes || '';
+    $('#draft-meta').textContent = `Read by ${r.agent}, confidence ${d.confidence}. Check before saving.`;
+    f.hidden = false; msg.textContent = '';
+  } catch (e) { msg.className = 'msg error'; msg.textContent = e.message; }
+}
+
+$('#draft').onsubmit = async ev => {
+  ev.preventDefault();
+  const f = ev.target, body = Object.fromEntries(new FormData(f));
+  for (const k of ['amount_usd', 'amount_local']) body[k] = body[k] === '' ? null : Number(body[k]);
+  body.uploads = uploads;
+  const msg = $('#receipt-msg');
+  try {
+    let e;
+    try { e = await post('/api/entries', body); }
+    catch (err) {
+      if (!/duplicate/i.test(err.message) || !confirm(err.message + '\n\nAdd it anyway?')) throw err;
+      e = await post('/api/entries', {...body, force: true});
+    }
+    f.reset(); f.hidden = true; uploads = [];
+    msg.className = 'msg'; msg.textContent = `Saved as ${e.id}. Claim by ${e.claim_by}.` + (e.flags.length ? ' ' + e.flags.join(' ') : '');
+    refresh();
+  } catch (err) { msg.className = 'msg error'; msg.textContent = err.message; }
+};
+$('#draft-cancel').onclick = () => { $('#draft').hidden = true; uploads = []; };
+
+async function readCredit(files) {
+  const out = $('#credit-result'); out.innerHTML = '<div class="msg">Reading with your agent…</div>';
+  try {
+    const r = await sendFiles('/api/read-credit', files), d = r.draft, f = $('#credit');
+    f.elements.date.value = d.date || ''; f.elements.amount_local.value = d.reimbursement_amount ?? '';
+    f.elements.ref.value = d.line_label || '';
+    out.innerHTML = `<div class="msg">Read by ${esc(r.agent)}, confidence ${esc(d.confidence)}. ${esc(d.notes || '')} Check the amount, then press Check.</div>`;
+  } catch (e) { out.innerHTML = `<div class="msg error">${esc(e.message)}</div>`; }
+}
+
+$('#credit').onsubmit = async ev => {
+  ev.preventDefault();
+  const body = Object.fromEntries(new FormData(ev.target));
+  const out = $('#credit-result');
+  try {
+    const r = await post('/api/reconcile', body);
+    const cur = state.setup.local_currency;
+    const text = r.verdict === 'match' ? 'Matches the claims due.' : r.verdict === 'short' ? `Short by ${cur} ${money(-r.difference)}.` : `Over by ${cur} ${money(r.difference)}. An earlier or later claim may be included.`;
+    out.innerHTML = `<div class="verdict ${r.verdict}">${text} Expected ${cur} ${money(r.expected)}, received ${cur} ${money(r.amount_local)}.</div>
+      ${r.due.length ? `<ul class="tight">${r.due.map(d => `<li>${esc(d.id)} ${esc(d.vendor)}: ${money(d.amount)} (claimed ${d.claimed_on})</li>`).join('')}</ul>` : '<p class="muted">No claims were due by this date.</p>'}
+      ${r.not_due_yet.length ? `<p class="muted">Not due yet: ${r.not_due_yet.map(d => esc(d.id) + ' by ' + d.expected_by).join(', ')}</p>` : ''}
+      <button onclick='recordCredit(${JSON.stringify(body)})'>${r.verdict === 'match' ? 'Record and mark these paid' : 'Record this check'}</button>
+      ${r.verdict !== 'match' ? '<p class="muted">Then mark each claim Paid, Short or Rejected in the table.</p>' : ''}`;
+  } catch (e) { out.innerHTML = `<div class="msg error">${esc(e.message)}</div>`; }
+};
+window.recordCredit = async body => { await post('/api/reconcile', {...body, apply: true}); $('#credit-result').innerHTML = '<div class="msg">Recorded.</div>'; refresh(); };
+
+window.fill = async id => {
+  const dlg = $('#job'); $('#job-body').textContent = 'Starting…'; dlg.showModal();
+  await post(`/api/entries/${id}/fill`);
+  const tick = async () => {
+    const j = await api(`/api/jobs/${id}`);
+    if (j.state) {
+      let html = `<p>${esc(j.message)}</p>`;
+      if (j.results) html += `<ul class="tight">${j.results.map(r => `<li><b>${esc(r.question)}</b>: ${esc(r.value)} <span class="muted">(${esc(r.outcome)})</span></li>`).join('')}</ul>`;
+      if (j.missing && j.missing.length) html += `<p class="flag">Fill these yourself: ${esc(j.missing.join('; '))}</p>`;
+      $('#job-body').innerHTML = html;
+    }
+    if (['claimed', 'cancelled', 'timeout', 'error'].includes(j.state)) { refresh(); return; }
+    if (dlg.open) setTimeout(tick, 2000);
+  };
+  setTimeout(tick, 1500);
+};
+$('#job-close').onclick = () => $('#job').close();
+window.markClaimed = async id => { const amt = prompt('Amount you entered on the form (leave blank to use the amount charged):'); if (amt === null) return; await post(`/api/entries/${id}/claimed`, {amount: amt === '' ? null : Number(amt)}); refresh(); };
+window.settle = async (id, status) => { const ref = prompt(`Mark ${id} as ${status}. Where did you see it? (e.g. payslip Jan 2027)`); if (ref === null) return; await post(`/api/entries/${id}/settle`, {status, ref}); refresh(); };
+window.del = async id => { if (confirm(`Delete ${id} from the ledger? Its files stay on disk.`)) { await post(`/api/entries/${id}/delete`); refresh(); } };
+
+wireDrop($('#drop-receipt'), $('#file-receipt'), readReceipt);
+wireDrop($('#drop-credit'), $('#file-credit'), readCredit);
+document.addEventListener('paste', ev => {
+  const files = [...(ev.clipboardData?.files || [])];
+  if (files.length && !ev.target.closest('input')) { ev.preventDefault(); readReceipt(files); }
+});
+refresh();
+</script>
+</body>
+</html>
