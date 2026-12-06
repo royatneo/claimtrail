@@ -26,7 +26,7 @@ Codex reads images only, so if you use Codex, screenshot PDF invoices first. Cla
 You need Python 3.11+, [uv](https://docs.astral.sh/uv/), Google Chrome, and at least one of the agent CLIs above, signed in.
 
 ```bash
-git clone https://github.com/<you>/claimtrail.git
+git clone https://github.com/royatneo/claimtrail.git
 cd claimtrail
 uv tool install --editable .
 claimtrail init
